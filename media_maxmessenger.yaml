@@ -453,6 +453,7 @@ zabbix_export:
           this.chat_id = this.params.api_chat_id;
           this.data = {
             text: messageText
+            disable_web_page_preview: true
           };
         
           // Добавляем форматирование, если оно указано
