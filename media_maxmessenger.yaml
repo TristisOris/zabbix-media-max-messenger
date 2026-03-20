@@ -425,6 +425,14 @@ zabbix_export:
           }
         }
         
+        MAX.prototype.getMessageID = function (chat_id) {
+          const tag_key = '__max_msg_id_' + chat_id;
+          if (CParamValidator.isDefined(this.params.event_tags[tag_key])) {
+            return this.params.event_tags[tag_key];
+          }
+          return null;
+        };
+        
         MAX.prototype.onCheckParams = function () {
           CParamValidator.validate(
             {
@@ -461,6 +469,15 @@ zabbix_export:
             this.data['format'] = this.params.api_parse_mode.toLowerCase();
             this.data['text'] = escapeMarkupForMAX(this.data['text'], this.data['format']);
           }
+          
+          // Получаем сохраненный ID сообщения для reply
+          const reply_to_message_id = this.getMessageID(this.chat_id);
+          if (reply_to_message_id !== null) {
+            this.data['link'] = {
+                type: 'reply',
+                mid: reply_to_message_id
+            };
+          }
         
           this.result = {tags: {}};
         };
@@ -493,6 +510,14 @@ zabbix_export:
             // Проверяем успешность ответа
             if (response && response.message.body) {
               Logger.log(Logger.INFO, 'Message sent successfully. Message ID: ' + (response.message.body.mid || 'unknown'));
+              
+              // Сохраняем ID сообщения только для Problem событий (не для Resolve и Update)
+              if (alert.event === 'Problem') {
+                this.result.tags['__max_msg_id_' + this.chat_id] = response.message.body.mid;
+                Logger.log(Logger.INFO, 'Saved message ID to tags: ' + response.message.body.mid);
+              } else if (alert.event === 'Resolve') {
+                Logger.log(Logger.INFO, 'Recovery message sent, no new ID saved');
+              }
             } else {
               Logger.log(Logger.WARN, 'Response: ' + JSON.stringify(response));
               throw 'MAX API returned unsuccessful response';
